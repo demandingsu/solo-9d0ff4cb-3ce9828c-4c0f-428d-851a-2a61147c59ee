@@ -56,32 +56,40 @@ def unrotate_point(x: int, y: int, width: int, height: int, rotation: int) -> Po
 
 
 def rotate_box(box: Sequence[int], width: int, height: int, rotation: int) -> Box:
-    """原图半开框 -> 旋转后图半开框（四边分别映射，保持面积）。"""
+    """原图半开框 -> 旋转后图半开框（保持面积）。
+
+    注意：半开框的边界是**像素之间的缝**，不是像素中心，不能用
+    ``rotate_point``（它按像素中心、带 -1）直接映射四角，否则会整体错一列，
+    裁出的内容与框不符。这里按边界坐标直接换算：
+
+    * 顺时针 90：``(x, y) -> (height - y, x)``
+    * 顺时针 180：``(x, y) -> (width - x, height - y)``
+    * 顺时针 270：``(x, y) -> (y, width - x)``
+    """
     x0, y0, x1, y1 = box
-    pts = [
-        rotate_point(x0, y0, width, height, rotation),
-        # 排他边界点 (x1, y1) 映射后仍是排他边界
-        rotate_point(x1, y1, width, height, rotation),
-        rotate_point(x0, y1, width, height, rotation),
-        rotate_point(x1, y0, width, height, rotation),
-    ]
-    xs = [p[0] for p in pts]
-    ys = [p[1] for p in pts]
-    return [min(xs), min(ys), max(xs), max(ys)]
+    if rotation == 0:
+        return [x0, y0, x1, y1]
+    if rotation == 90:
+        return [height - y1, x0, height - y0, x1]
+    if rotation == 180:
+        return [width - x1, height - y1, width - x0, height - y0]
+    if rotation == 270:
+        return [y0, width - x1, y1, width - x0]
+    raise ValueError(f"rotation 必须是 {ROTATIONS} 之一，收到 {rotation}")
 
 
 def unrotate_box(box: Sequence[int], width: int, height: int, rotation: int) -> Box:
-    """旋转后图半开框 -> 原图半开框。"""
+    """旋转后图半开框 -> 原图半开框（rotate_box 的逆，逐值往返）。"""
     x0, y0, x1, y1 = box
-    pts = [
-        unrotate_point(x0, y0, width, height, rotation),
-        unrotate_point(x1, y1, width, height, rotation),
-        unrotate_point(x0, y1, width, height, rotation),
-        unrotate_point(x1, y0, width, height, rotation),
-    ]
-    xs = [p[0] for p in pts]
-    ys = [p[1] for p in pts]
-    return [min(xs), min(ys), max(xs), max(ys)]
+    if rotation == 0:
+        return [x0, y0, x1, y1]
+    if rotation == 90:
+        return [y0, height - x1, y1, height - x0]
+    if rotation == 180:
+        return [width - x1, height - y1, width - x0, height - y0]
+    if rotation == 270:
+        return [width - y1, x0, width - y0, x1]
+    raise ValueError(f"rotation 必须是 {ROTATIONS} 之一，收到 {rotation}")
 
 
 def cuts_to_regions(width: int, cuts: Sequence[int]) -> List[Tuple[int, int]]:

@@ -39,6 +39,28 @@ def test_rotate_box_roundtrip(rot):
     assert geometry.pixel_area(rbox) == geometry.pixel_area(box)
 
 
+@pytest.mark.parametrize("rot", [0, 90, 180, 270])
+def test_rotate_box_matches_pillow_pixels(rot):
+    """框旋转必须与 Pillow 转置后的真实像素逐字节对齐（半开边界是缝不是中心）。"""
+    from PIL import Image
+
+    src = Image.new("RGB", (W, H))
+    for y in range(H):
+        for x in range(W):
+            src.putpixel((x, y), (x % 256, y % 256, (x * y) % 256))
+    transpose = {
+        0: None,
+        90: Image.Transpose.ROTATE_270,
+        180: Image.Transpose.ROTATE_180,
+        270: Image.Transpose.ROTATE_90,
+    }
+    rotated = src if rot == 0 else src.transpose(transpose[rot])
+    for box in ([120, 300, 220, 700], [0, 0, 1, 1], [W - 1, H - 1, W, H], [333, 777, 999, 1399]):
+        rbox = geometry.rotate_box(box, W, H, rot)
+        expected = src.crop(tuple(box)) if rot == 0 else src.crop(tuple(box)).transpose(transpose[rot])
+        assert rotated.crop(tuple(rbox)).tobytes() == expected.tobytes(), (rot, box, rbox)
+
+
 def test_cuts_to_regions_tiling():
     cuts = [300, 700]
     regions = geometry.cuts_to_regions(1000, cuts)
